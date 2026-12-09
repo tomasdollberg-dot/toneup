@@ -1307,12 +1307,12 @@ function shareDec(t){try{t=String(t).replace(/-/g,'+').replace(/_/g,'/');while(t
   if(!its.length)return null;return {name:String(o.n||'Rutina compartida').slice(0,40),kind:['push','pull','piernas'].indexOf(o.k)>=0?o.k:'push',items:its};}catch(e){return null;}}
 function maybeImport(){
   if(!S.imp||S.draft||S.picker||S.timer||S.wz||S.recovery||S.onb||S.mode==='auth'||S.mode==='init')return;
-  var r=S.imp;S.picker={mode:'imp'};
+  var r=S.imp,web=!isStandalone()&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)&&location.protocol!=='file:';S.picker={mode:'imp'};
   $('#picker').innerHTML='<div class="sheet-bg" data-act="imp-no"></div><div class="sheet" role="dialog" aria-label="Rutina compartida"><div class="sheet-in"><div class="grab"></div>'
    +'<div class="sheet-h"><strong>Te han compartido una rutina</strong></div>'
    +'<h3 class="hero-n" style="margin:0 0 4px">'+esc(r.name)+'</h3><p class="meta" style="margin:0 0 10px">'+r.items.length+(r.items.length===1?' ejercicio':' ejercicios')+'</p>'
    +'<ul class="hero-l">'+r.items.slice(0,12).map(function(it){return '<li><span>'+esc(exOf(it.id).name)+'</span><b class="num">'+it.sets+'×'+(it.reps?esc(it.reps):'')+'</b></li>';}).join('')+(r.items.length>12?'<li class="more">y '+(r.items.length-12)+' más…</li>':'')+'</ul>'
-   +'<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px"><button class="btn primary block" style="min-height:50px" data-act="imp-ok">Añadir a mis rutinas</button><button class="btn block" style="min-height:50px" data-act="imp-no">Ahora no</button></div></div></div>';
+   +(web?'<p class="meta" style="margin:12px 0 0">Estás en el navegador. Para añadirla a tu app, ábrela con ella instalada.</p><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><a class="btn primary block" style="min-height:50px;display:flex;align-items:center;justify-content:center;text-decoration:none" href="instalar.html" data-act="imp-keep">Descargar / abrir la app</a><button class="btn block" style="min-height:50px" data-act="imp-ok">Añadir aquí, en el navegador</button></div>':'<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px"><button class="btn primary block" style="min-height:50px" data-act="imp-ok">Añadir a mis rutinas</button><button class="btn block" style="min-height:50px" data-act="imp-no">Ahora no</button></div>')+'</div></div>';
   afterRender();
 }
 function inviteUrl(){return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)||location.protocol==='file:'?location.origin+location.pathname.replace(/index\.html$/,''):PUBLIC_URL;}
@@ -1663,7 +1663,7 @@ async function pollReqs(){
 setInterval(pollReqs,45000);
 window.addEventListener('offline',function(){renderStatus();toast('Sin conexión. Puedes seguir entrenando; guarda la sesión cuando vuelva.');});
 window.addEventListener('online',function(){renderStatus();toast('Conexión recuperada.');setTimeout(flushPending,800);});
-var APP_VER=90,verT=0;
+var APP_VER=91,verT=0;
 async function checkVer(){
   if(Date.now()-verT<600000||!navigator.onLine||location.protocol==='file:')return;verT=Date.now();
   try{var t=await (await fetch('index.html?_='+Date.now(),{cache:'no-store'})).text();var m=t.match(/var APP_VER=(\d+)/);
@@ -2906,6 +2906,7 @@ var ACT={
     var key='s'+Date.now().toString(36);routine().push({key:key,name:r.name,kind:r.kind,focus:'',items:r.items});
     S.edit=false;S.editSnap=null;S.tab='hoy';S.sel=key;saveCfg();render(true);toast('Rutina añadida.');
   },
+  'imp-keep':function(){S.picker=null;},
   'imp-no':function(){S.imp=null;try{localStorage.removeItem('tu_imp');}catch(e){}S.picker=null;$('#picker').innerHTML='';},
   'rt-del':function(b){
     if(!canEditCfg())return;var rt=routine(),i=rt.findIndex(function(x){return x.key===b.dataset.k;});if(i<0)return;
