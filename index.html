@@ -1029,6 +1029,11 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pwa
 window.addEventListener('appinstalled',function(){pwaEv=null;pwaRefresh();toast('Tone Up instalada. Ábrela desde tu pantalla de inicio.');});
 var initP=null;
 async function boot(){
+  try{var hs0=location.hash||'',mr=/[#&]r=([A-Za-z0-9_-]+)/.exec(hs0);
+    if(mr){try{localStorage.setItem('tu_imp',mr[1]);}catch(e1){}history.replaceState(null,'',location.pathname+location.search);}
+    var tk=null;try{tk=localStorage.getItem('tu_imp');}catch(e2){}
+    if(tk){var dr=shareDec(tk);if(dr)S.imp=dr;else{try{localStorage.removeItem('tu_imp');}catch(e3){}}}
+  }catch(e0){}
   try{var hs=location.hash||'';
     if(/type=recovery/.test(hs))S.recovery=true;
     else if(/error_code=|error_description=/.test(hs)){S.webOk=true;S.authMode='forgot';S.authMsg=/otp_expired|expired/i.test(hs)?'Ese enlace ha caducado o ya se usó. Pide uno nuevo aquí abajo.':'No se pudo abrir el enlace. Pide uno nuevo aquí abajo.';history.replaceState(null,'',location.pathname+location.search);}
@@ -1296,6 +1301,20 @@ function doSearch(raw){
   });
 }
 var PUBLIC_URL='https://toneup-ten.vercel.app/';
+function shareEnc(r){var o={v:1,n:r.name,k:r.kind||'push',i:r.items.map(function(it){return [it.id,it.sets||3,it.reps||'',it.rest||0];})};return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function shareDec(t){try{t=String(t).replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';var o=JSON.parse(decodeURIComponent(escape(atob(t))));if(!o||o.v!==1||!Array.isArray(o.i))return null;
+  var its=o.i.filter(function(x){return Array.isArray(x)&&EX.has(x[0]);}).slice(0,40).map(function(x){return {id:x[0],sets:Math.max(1,Math.min(10,Math.round(+x[1])||3)),reps:String(x[2]||'').slice(0,12),rest:RS_OPT.some(function(r){return r[0]===+x[3];})?+x[3]:0,last:null,note:''};});
+  if(!its.length)return null;return {name:String(o.n||'Rutina compartida').slice(0,40),kind:['push','pull','piernas'].indexOf(o.k)>=0?o.k:'push',items:its};}catch(e){return null;}}
+function maybeImport(){
+  if(!S.imp||S.draft||S.picker||S.timer||S.wz||S.recovery||S.onb||S.mode==='auth'||S.mode==='init')return;
+  var r=S.imp;S.picker={mode:'imp'};
+  $('#picker').innerHTML='<div class="sheet-bg" data-act="imp-no"></div><div class="sheet" role="dialog" aria-label="Rutina compartida"><div class="sheet-in"><div class="grab"></div>'
+   +'<div class="sheet-h"><strong>Te han compartido una rutina</strong></div>'
+   +'<h3 class="hero-n" style="margin:0 0 4px">'+esc(r.name)+'</h3><p class="meta" style="margin:0 0 10px">'+r.items.length+(r.items.length===1?' ejercicio':' ejercicios')+'</p>'
+   +'<ul class="hero-l">'+r.items.slice(0,12).map(function(it){return '<li><span>'+esc(exOf(it.id).name)+'</span><b class="num">'+it.sets+'×'+(it.reps?esc(it.reps):'')+'</b></li>';}).join('')+(r.items.length>12?'<li class="more">y '+(r.items.length-12)+' más…</li>':'')+'</ul>'
+   +'<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px"><button class="btn primary block" style="min-height:50px" data-act="imp-ok">Añadir a mis rutinas</button><button class="btn block" style="min-height:50px" data-act="imp-no">Ahora no</button></div></div></div>';
+  afterRender();
+}
 function inviteUrl(){return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)||location.protocol==='file:'?location.origin+location.pathname.replace(/index\.html$/,''):PUBLIC_URL;}
 function fitPhoto(file,cb){
   var fr=new FileReader();
@@ -1568,7 +1587,7 @@ function render(force){
   VIEW.innerHTML=subNav()+fn();
   var foc=S.tab==='hoy'&&S.draft&&!S.min&&!S.stale;
   var kbc=document.body.classList.contains('kb');document.body.className=((S.tab==='hoy'&&S.draft&&S.draft.kind)?'t-'+S.draft.kind:'')+(foc?' focus':'')+(S.draft&&S.tab!=='hoy'?' has-tbar':'')+(kbc?' kb':'');
-  renderNav();
+  renderNav();setTimeout(maybeImport,0);
   afterRender();
 }
 function subNav(){
@@ -1644,7 +1663,7 @@ async function pollReqs(){
 setInterval(pollReqs,45000);
 window.addEventListener('offline',function(){renderStatus();toast('Sin conexión. Puedes seguir entrenando; guarda la sesión cuando vuelva.');});
 window.addEventListener('online',function(){renderStatus();toast('Conexión recuperada.');setTimeout(flushPending,800);});
-var APP_VER=89,verT=0;
+var APP_VER=90,verT=0;
 async function checkVer(){
   if(Date.now()-verT<600000||!navigator.onLine||location.protocol==='file:')return;verT=Date.now();
   try{var t=await (await fetch('index.html?_='+Date.now(),{cache:'no-store'})).text();var m=t.match(/var APP_VER=(\d+)/);
@@ -1713,7 +1732,7 @@ function vHoy(){
   }
   h+='<section class="card hero k-'+cur.kind+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px"><p class="eyebrow" style="margin:0">'+(key===sug?'Siguiente sesión':'Sesión elegida')+'</p>'+cbtn('rd:'+cur.key,'Eliminar rutina','btn sm danger','data-act="rt-del" data-k="'+esc(cur.key)+'"')+'</div><h3 class="hero-n">'+esc(cur.name)+'</h3><p class="meta">'+esc(sessInfo(cur))+'</p>'
     +'<ul class="hero-l">'+cur.items.slice(0,8).map(function(it){return '<li><span>'+esc(exOf(it.id).name)+'</span><b class="num">'+it.sets+'×</b></li>';}).join('')+(cur.items.length>8?'<li class="more">y '+(cur.items.length-8)+' más…</li>':'')+'</ul>'
-    +'<button class="btn sc block big" data-act="pick" data-k="'+esc(cur.key)+'">Empezar rutina</button><button class="btn block" style="margin-top:8px;min-height:48px" data-act="rt-edit" data-k="'+esc(cur.key)+'">Editar rutina</button><button class="lnk ache-l" data-act="ache-open" data-k="'+esc(cur.key)+'">'+(achActive()?'Molestia activa: '+esc((AQZ.find(function(z){return z[0]===achActive().zone;})||[0,''])[1])+' · revisar':'¿Te molesta algo hoy?')+'</button></section>';
+    +'<button class="btn sc block big" data-act="pick" data-k="'+esc(cur.key)+'">Empezar rutina</button><div style="display:flex;gap:8px;margin-top:8px"><button class="btn block" style="min-height:48px;flex:1" data-act="rt-edit" data-k="'+esc(cur.key)+'">Editar rutina</button><button class="btn block" style="min-height:48px;flex:1" data-act="rt-sharelink" data-k="'+esc(cur.key)+'" aria-label="Compartir esta rutina">Compartir</button></div><button class="lnk ache-l" data-act="ache-open" data-k="'+esc(cur.key)+'">'+(achActive()?'Molestia activa: '+esc((AQZ.find(function(z){return z[0]===achActive().zone;})||[0,''])[1])+' · revisar':'¿Te molesta algo hoy?')+'</button></section>';
   return h;
 }
 function vTrain(d){
@@ -2874,6 +2893,20 @@ var ACT={
     if(p.mode==='draft'&&S.draft){var pos=(p.at==null)?S.draft.items.length:Math.min(p.at+1,S.draft.items.length);S.draft.items.splice(pos,0,{id:id,last:null,note:'',sets:[emptySet(),emptySet(),emptySet()]});saveDraft();closePicker();render(true);toast(p.at==null?'Añadido a la sesión.':'Añadido debajo.');setTimeout(function(){var el=document.querySelector('.sx[data-i="'+pos+'"]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'center',behavior:'smooth'});},60);}
     else if(p.mode==='plan'){if(editRoutine(function(rt){var r=rt.find(function(x){return x.key===p.key;});if(r){var ni={id:id,sets:3,last:null,note:''};if(p.at==null)r.items.push(ni);else r.items.splice(Math.min(p.at+1,r.items.length),0,ni);}})){if(p.added[id])return;p.added[id]=true;p.n++;if(p.at!=null)p.at++;$('#plist').innerHTML=pickerListHTML();pkDone();toast('Añadido.');}}
   },
+  'rt-sharelink':async function(b){
+    var r=routine().find(function(x){return x.key===b.dataset.k;});if(!r||!r.items.length){toast('Añade ejercicios antes de compartir.');return;}
+    var url=inviteUrl()+'#r='+shareEnc(r);
+    var txt='Mi rutina "'+r.name+'" en Tone Up ('+r.items.length+' ejercicios): '+r.items.slice(0,6).map(function(it){return exOf(it.id).name;}).join(', ')+(r.items.length>6?'…':'')+'. Ábrela para añadirla a tu app.';
+    try{if(navigator.share){await navigator.share({title:r.name,text:txt,url:url});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+    try{await navigator.clipboard.writeText(txt+' '+url);toast('Enlace copiado. Pégalo donde quieras.');}catch(e){toast(url);}
+  },
+  'imp-ok':function(){
+    var r=S.imp;S.imp=null;try{localStorage.removeItem('tu_imp');}catch(e){}S.picker=null;$('#picker').innerHTML='';
+    if(!r||!canEditCfg()){render(true);return;}
+    var key='s'+Date.now().toString(36);routine().push({key:key,name:r.name,kind:r.kind,focus:'',items:r.items});
+    S.edit=false;S.editSnap=null;S.tab='hoy';S.sel=key;saveCfg();render(true);toast('Rutina añadida.');
+  },
+  'imp-no':function(){S.imp=null;try{localStorage.removeItem('tu_imp');}catch(e){}S.picker=null;$('#picker').innerHTML='';},
   'rt-del':function(b){
     if(!canEditCfg())return;var rt=routine(),i=rt.findIndex(function(x){return x.key===b.dataset.k;});if(i<0)return;
     rt.splice(i,1);S.sel=null;saveCfg();render(true);toast('Rutina eliminada. Tu historial se conserva.');
