@@ -883,7 +883,7 @@ function streakWeeks(){
 }
 function weekKeys(){var w=weekStart().toISOString();var s=new Set();S.sessions.forEach(function(x){if(x.date>=w)s.add(x.key);});return s;}
 function nextKey(){var rt=routine();if(!rt.length)return null;if(!S.sessions.length)return rt[0]&&rt[0].key;var i=rt.findIndex(function(r){return r.key===S.sessions[0].key;});return rt[(i+1)%rt.length].key;}
-function sessionVol(s){var v=0;(s.items||[]).forEach(function(it){if(isCardio(exOf(it.id))||isTimed(exOf(it.id)))return;(it.sets||[]).forEach(function(x){if(!x.w)v+=(x.kg||0)*(x.reps||0);});});return v;}
+function sessionVol(s){var v=0;(s.items||[]).forEach(function(it){if(isCardio(exOf(it.id))||isTimed(exOf(it.id)))return;(it.sets||[]).forEach(function(x){if(!x.w)v+=Math.max(0,x.kg||0)*(x.reps||0);});});return v;}
 function fmtSet(ex,s){if(isTimed(ex))return (s.kg>0?'+'+fmt(s.kg)+' kg · ':'')+s.reps+' s';if(isBW(ex)&&s.kg<0)return 'asistida '+fmt(Math.abs(s.kg))+' kg × '+s.reps;if(isCardio(ex))return (s.kg>0?'nivel '+fmt(s.kg)+' · ':'')+s.reps+' min';return isBW(ex)?((s.kg>0?'+'+fmt(s.kg)+' kg':(ex.eq==='Banda'?'Banda':'Peso corporal'))+' × '+s.reps):(fmt(s.kg)+' kg × '+s.reps);}
 
 /* ---------- historial por ejercicio ---------- */
@@ -1306,7 +1306,7 @@ function shareDec(t){try{t=String(t).replace(/-/g,'+').replace(/_/g,'/');while(t
   var its=o.i.filter(function(x){return Array.isArray(x)&&EX.has(x[0]);}).slice(0,40).map(function(x){return {id:x[0],sets:Math.max(1,Math.min(10,Math.round(+x[1])||3)),reps:String(x[2]||'').slice(0,12),rest:RS_OPT.some(function(r){return r[0]===+x[3];})?+x[3]:0,last:null,note:''};});
   if(!its.length)return null;return {name:String(o.n||'Rutina compartida').slice(0,40),kind:['push','pull','piernas'].indexOf(o.k)>=0?o.k:'push',items:its};}catch(e){return null;}}
 function maybeImport(){
-  if(!S.imp||S.draft||S.picker||S.timer||S.wz||S.recovery||S.onb||S.mode==='auth'||S.mode==='init')return;
+  if(!S.imp||(S.mode==='db'&&!S.cfgReady)||S.draft||S.picker||S.timer||S.wz||S.recovery||S.onb||S.mode==='auth'||S.mode==='init')return;
   var r=S.imp,web=!isStandalone()&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)&&location.protocol!=='file:';S.picker={mode:'imp'};
   $('#picker').innerHTML='<div class="sheet-bg" data-act="imp-no"></div><div class="sheet" role="dialog" aria-label="Rutina compartida"><div class="sheet-in"><div class="grab"></div>'
    +'<div class="sheet-h"><strong>Te han compartido una rutina</strong></div>'
@@ -1663,7 +1663,7 @@ async function pollReqs(){
 setInterval(pollReqs,45000);
 window.addEventListener('offline',function(){renderStatus();toast('Sin conexión. Puedes seguir entrenando; guarda la sesión cuando vuelva.');});
 window.addEventListener('online',function(){renderStatus();toast('Conexión recuperada.');setTimeout(flushPending,800);});
-var APP_VER=91,verT=0;
+var APP_VER=92,verT=0;
 async function checkVer(){
   if(Date.now()-verT<600000||!navigator.onLine||location.protocol==='file:')return;verT=Date.now();
   try{var t=await (await fetch('index.html?_='+Date.now(),{cache:'no-store'})).text();var m=t.match(/var APP_VER=(\d+)/);
@@ -2391,7 +2391,7 @@ function goalDefEx(t){var o=goalExOptions(t),pref=(t==='e1rm'||t==='e1rmbw')?'pr
 function goalVal(g){
   var m=g.m,best=0;
   if(m.t==='e1rm'){m.ex.forEach(function(id){best=Math.max(best,bestE1(id));});return best?{txt:'1RM estimado '+fmt(best)+' kg de '+fmt(m.target)+' kg',pct:best/m.target}:{txt:'Sin datos todavía',pct:0};}
-  if(m.t==='maxReps'){var ids=m.ex||['dominadas'],r=0;S.sessions.forEach(function(s){(s.items||[]).forEach(function(it){if(ids.indexOf(it.id)>=0)(it.sets||[]).forEach(function(x){if(!x.w&&!(x.kg>0))r=Math.max(r,x.reps||0);});});});return r?{txt:'Mejor serie a peso corporal: '+r+' de '+m.target+' reps',pct:r/m.target}:{txt:'Registra '+esc(exOf(ids[0]).name.toLowerCase())+' con 0 kg extra para medir esta meta',pct:0};}
+  if(m.t==='maxReps'){var ids=m.ex||['dominadas'],r=0;S.sessions.forEach(function(s){(s.items||[]).forEach(function(it){if(ids.indexOf(it.id)>=0)(it.sets||[]).forEach(function(x){if(!x.w&&!(x.kg>0)&&!(x.kg<0))r=Math.max(r,x.reps||0);});});});return r?{txt:'Mejor serie a peso corporal: '+r+' de '+m.target+' reps',pct:r/m.target}:{txt:'Registra '+esc(exOf(ids[0]).name.toLowerCase())+' con 0 kg extra para medir esta meta',pct:0};}
   if(m.t==='repsLoaded'){var br=0,bk=0;m.ex.forEach(function(id){histFor(id).forEach(function(h){h.sets.forEach(function(s){if(s.kg>0&&s.reps>br){br=s.reps;bk=s.kg;}});});});return br?{txt:'Mejor serie con lastre: +'+fmt(bk)+' kg × '+br+' (meta: '+m.target+' reps)',pct:br/m.target}:{txt:'Sin series con lastre registradas',pct:0};}
   if(m.t==='e1rmbw'){var bw=bodyLatest().kg;if(!bw)return {txt:'Añade tu peso corporal más abajo para calcular esta meta',pct:0};m.ex.forEach(function(id){best=Math.max(best,bestE1(id));});var tg=bw*m.mult;return best?{txt:'1RM estimado '+fmt(best)+' kg · meta '+fmt(tg)+' kg ('+fmt(m.mult)+'× tu peso)',pct:best/tg}:{txt:'Sin datos todavía · meta '+fmt(tg)+' kg',pct:0};}
   if(m.t==='bf'){var bf=bodyLatest().bf;return bf?{txt:'Última medida: '+fmt(bf)+' % · objetivo '+m.lo+'–'+m.hi+' %',pct:null,done:bf<=m.hi}:{txt:'Añade tu % de grasa más abajo · objetivo '+m.lo+'–'+m.hi+' %',pct:null};}
@@ -2708,7 +2708,7 @@ async function finish(){
     items.push(it.sn&&it.sn.trim()?{id:it.id,sets:sets,n:it.sn.trim().slice(0,300)}:{id:it.id,sets:sets});
     var ex=exOf(it.id);
     if(isCardio(ex))return;
-    sets.forEach(function(s){if(!s.w){nsets++;vol+=s.kg*s.reps;}});
+    sets.forEach(function(s){if(!s.w){nsets++;if(!isTimed(ex))vol+=Math.max(0,s.kg)*s.reps;}});
     var work=sets.filter(function(s){return !s.w;});
     if(isBW(ex)){var pk=0;histFor(it.id).forEach(function(h){h.sets.forEach(function(s){pk=Math.max(pk,s.kg||0);});});var ck=Math.max.apply(null,work.map(function(s){return s.kg;}).concat([0]));if(pk>0&&ck>pk)prs.push(ex.name);}
     else{var prev=bestE1(it.id),cur=Math.max.apply(null,work.map(function(s){return epley(s.kg,s.reps);}).concat([0]));if(prev>0&&cur>prev+0.01)prs.push(ex.name);}
@@ -2785,7 +2785,7 @@ var ACT={
   'hist-edit-cancel':function(){S.hedit=null;S.hdraft=null;render(true);},
   'hist-save':async function(){
     var d=S.hdraft;if(!d)return;var ns=0,vol=0;
-    d.items.forEach(function(it){var cd=isCardio(exOf(it.id));it.sets=it.sets.map(function(x){return {kg:num(x.kg)||0,reps:Math.round(num(x.reps)||0),w:!!x.w};}).filter(function(x){return x.reps>0;});it.sets.forEach(function(x){if(!x.w&&!cd){ns++;vol+=x.kg*x.reps;}});});
+    d.items.forEach(function(it){var cd=isCardio(exOf(it.id)),tm=isTimed(exOf(it.id));it.sets=it.sets.map(function(x){return {kg:num(x.kg)||0,reps:Math.round(num(x.reps)||0),w:!!x.w};}).filter(function(x){return x.reps>0;});it.sets.forEach(function(x){if(!x.w&&!cd){ns++;if(!tm)vol+=Math.max(0,x.kg)*x.reps;}});});
     d.items=d.items.filter(function(it){return it.sets.length;});if(!d.items.length){toast('Deja al menos una serie.');return;}
     d.nsets=ns;d.vol=Math.round(vol);
     try{await saveSession(d);S.hedit=null;S.hdraft=null;toast('Sesión corregida.');}catch(e){toast('No se pudo guardar. Revisa la conexión.');}
